@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>製作物単価計算アプリ</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="単価計算">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#c2562b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{--bg:#faf9f6;--card:#fff;--text:#222;--sub:#777;--line:#e3e0d8;--accent:#c2562b;--accent-t:#fff;--ok:#2e7d4f;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a18;--card:#262421;--text:#eee;--sub:#a09a90;--line:#3a3733;--accent:#e07a50;--accent-t:#1b1a18;--ok:#6fcf97;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1a18;--card:#262421;--text:#eee;--sub:#a09a90;--line:#3a3733;--accent:#e07a50;--accent-t:#1b1a18;--ok:#6fcf97;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mat{border-top:1px solid var(--line);padding:12px 0}
+.mat:first-of-type{border-top:0}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.cost{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:var(--sub)}
+.cost b{color:var(--text);font-size:16px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+.add{background:transparent;color:var(--accent);border:1px dashed var(--accent);width:100%;margin-top:6px}
+.del{background:transparent;color:var(--sub);padding:4px 8px;font-size:13px}
+.result{text-align:center}
+.big{font-size:34px;font-weight:700;color:var(--accent)}
+.sum{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
+.sum.t{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:600}
+.profit{color:var(--ok);font-weight:600}
+.reset{background:transparent;color:var(--sub);font-size:13px;display:block;margin:0 auto}
+.sv{background:var(--accent);color:var(--accent-t);width:100%;font-weight:600;padding:12px}
+.it{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.it .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.it small{color:var(--sub);display:block;font-size:12px}
+.b2{background:var(--accent);color:var(--accent-t);padding:6px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>🧮 製作物単価計算アプリ</h1><button class="b2" id="newBtn">＋ 新規作成</button></div>
+
+<div class="card">
+  <div class="row2">
+    <div><label>製作物の名前</label><input id="name" placeholder="例:トートバッグ"></div>
+    <div><label>製作個数(何個分の材料か)</label><input id="qty" type="number" inputmode="decimal" min="1" value="1"></div>
+  </div>
+</div>
+
+<div class="card">
+  <label style="font-size:14px;color:var(--text);font-weight:600">材料</label>
+  <div id="mats"></div>
+  <button class="add" id="addBtn">+ 材料を追加</button>
+</div>
+
+<div class="card">
+  <label style="font-size:14px;color:var(--text);font-weight:600">その他の費用(製作全体で)</label>
+  <div class="row2" style="margin-top:8px">
+    <div><label>梱包・送料など(円)</label><input id="other" type="number" inputmode="decimal" min="0" value="0"></div>
+    <div><label>ロス率(%)</label><input id="loss" type="number" inputmode="decimal" min="0" value="0"></div>
+  </div>
+  <div class="row2" style="margin-top:10px">
+    <div><label>作業時間(時間)</label><input id="hours" type="number" inputmode="decimal" min="0" value="0"></div>
+    <div><label>時給(円)</label><input id="wage" type="number" inputmode="decimal" min="0" value="0"></div>
+  </div>
+</div>
+
+<div class="card">
+  <label>販売価格(円・任意)</label>
+  <input id="price" type="number" inputmode="decimal" min="0" placeholder="入力すると利益を表示">
+</div>
+
+<div class="card result">
+  <div style="color:var(--sub);font-size:13px">1個あたりの原価</div>
+  <div class="big" id="unit">¥0</div>
+  <div style="margin-top:12px">
+    <div class="sum"><span>材料費</span><span id="sMat">¥0</span></div>
+    <div class="sum"><span>ロス分</span><span id="sLoss">¥0</span></div>
+    <div class="sum"><span>その他費用</span><span id="sOther">¥0</span></div>
+    <div class="sum"><span>人件費</span><span id="sLabor">¥0</span></div>
+    <div class="sum t"><span>総原価</span><span id="sTotal">¥0</span></div>
+    <div class="sum" id="profitRow" style="display:none"><span>1個あたり利益(原価率)</span><span class="profit" id="sProfit"></span></div>
+  </div>
+</div>
+
+<div class="row2"><button class="sv" id="saveBtn">💾 単価を保存</button><button class="sv" id="pdfBtn">📄 PDFで出力</button></div>
+<div id="saveMsg" style="text-align:center;font-size:13px;color:var(--ok);min-height:20px;margin:6px 0 10px"></div>
+
+<div class="card">
+  <label style="font-size:14px;color:var(--text);font-weight:600">使用材料(使用量の多い順)</label>
+  <div id="usageList" style="margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <label style="font-size:14px;color:var(--text);font-weight:600">保存した作品の単価</label>
+  <div id="savedList" style="margin-top:6px"></div>
+</div>
+
+<button class="reset" id="resetBtn">すべてリセット</button>
+</main>
+
+<script>
+var KEY = "cost-calc-v1";
+var SKEY = "cost-calc-saved-v1";
+var saved = [];
+var editing = -1;
+var lastUnit = 0;
+var lastCalc = { mat: 0, loss: 0, other: 0, labor: 0, total: 0, unit: 0, qty: 1 };
+var state = { name: "", qty: 1, other: 0, loss: 0, hours: 0, wage: 0, price: "", mats: [] };
+var $ = function (id) { return document.getElementById(id); };
+function yen(n) { return "¥" + (isFinite(n) ? Math.round(n * 100) / 100 : 0).toLocaleString("ja-JP", { maximumFractionDigits: 2 }); }
+function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+function newMat() { return { n: "", price: "", buy: "", unit: "", use: "" }; }
+
+function load() {
+  try { var s = localStorage.getItem(KEY); if (s) state = Object.assign(state, JSON.parse(s)); } catch (e) {}
+  if (!state.mats || !state.mats.length) state.mats = [newMat()];
+  try { var sv = localStorage.getItem(SKEY); if (sv) saved = JSON.parse(sv) || []; } catch (e) { saved = []; }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+function matCost(m) {
+  var buy = num(m.buy);
+  return buy > 0 ? num(m.price) / buy * num(m.use) : 0;
+}
+
+function renderMats() {
+  var box = $("mats");
+  box.innerHTML = "";
+  state.mats.forEach(function (m, i) {
+    var d = document.createElement("div");
+    d.className = "mat";
+    d.innerHTML =
+      '<div style="display:flex;gap:8px;align-items:end"><div style="flex:1"><label>材料名</label><input data-i="' + i + '" data-k="n" value="' + (m.n || "").replace(/"/g, "&quot;") + '" placeholder="例:帆布"></div>' +
+      '<button class="del" data-del="' + i + '">削除</button></div>' +
+      '<div class="grid">' +
+      '<div><label>購入価格(円)</label><input type="number" inputmode="decimal" data-i="' + i + '" data-k="price" value="' + m.price + '"></div>' +
+      '<div><label>購入量</label><input type="number" inputmode="decimal" data-i="' + i + '" data-k="buy" value="' + m.buy + '"></div>' +
+      '<div><label>単位</label><input data-i="' + i + '" data-k="unit" value="' + (m.unit || "").replace(/"/g, "&quot;") + '" placeholder="m, g, 個"></div>' +
+      '</div>' +
+      '<div class="grid" style="grid-template-columns:1fr 1fr"><div><label>使用量(全体で)</label><input type="number" inputmode="decimal" data-i="' + i + '" data-k="use" value="' + m.use + '"></div>' +
+      '<div class="cost" style="margin:0;align-self:end"><span>費用</span><b id="mc' + i + '">' + yen(matCost(m)) + '</b></div></div>';
+    box.appendChild(d);
+  });
+}
+
+function calc() {
+  var qty = Math.max(num(state.qty), 1);
+  var mat = state.mats.reduce(function (s, m) { return s + matCost(m); }, 0);
+  var loss = mat * num(state.loss) / 100;
+  var other = num(state.other);
+  var labor = num(state.hours) * num(state.wage);
+  var total = mat + loss + other + labor;
+  var unit = total / qty;
+  lastUnit = unit;
+  lastCalc = { mat: mat, loss: loss, other: other, labor: labor, total: total, unit: unit, qty: qty };
+  state.mats.forEach(function (m, i) { var e = $("mc" + i); if (e) e.textContent = yen(matCost(m)); });
+  $("unit").textContent = yen(unit);
+  $("sMat").textContent = yen(mat);
+  $("sLoss").textContent = yen(loss);
+  $("sOther").textContent = yen(other);
+  $("sLabor").textContent = yen(labor);
+  $("sTotal").textContent = yen(total);
+  var p = num(state.price);
+  if (p > 0) {
+    $("profitRow").style.display = "flex";
+    $("sProfit").textContent = yen(p - unit) + "(" + Math.round(unit / p * 1000) / 10 + "%)";
+  } else {
+    $("profitRow").style.display = "none";
+  }
+  var list = $("usageList");
+  list.innerHTML = "";
+  var used = state.mats.filter(function (m) { return num(m.use) > 0; })
+    .sort(function (a, b) { return num(b.use) - num(a.use); });
+  if (!used.length) {
+    list.innerHTML = '<div style="color:var(--sub);font-size:13px">使用量を入力すると表示されます</div>';
+  }
+  used.forEach(function (m, i) {
+    var row = document.createElement("div");
+    row.className = "sum";
+    var l = document.createElement("span");
+    l.textContent = (i + 1) + ". " + (m.n || "(名称未入力)");
+    var r = document.createElement("span");
+    r.textContent = num(m.use).toLocaleString("ja-JP") + (m.unit || "") + " / " + yen(matCost(m));
+    row.appendChild(l); row.appendChild(r);
+    list.appendChild(row);
+  });
+  save();
+}
+
+function bindTop() {
+  ["name", "qty", "other", "loss", "hours", "wage", "price"].forEach(function (k) {
+    $(k).value = state[k];
+    $(k).addEventListener("input", function () { state[k] = $(k).value; calc(); });
+  });
+}
+
+$("mats").addEventListener("input", function (e) {
+  var t = e.target;
+  if (t.dataset.i === undefined) return;
+  state.mats[+t.dataset.i][t.dataset.k] = t.value;
+  calc();
+});
+$("mats").addEventListener("click", function (e) {
+  var i = e.target.dataset.del;
+  if (i === undefined) return;
+  state.mats.splice(+i, 1);
+  if (!state.mats.length) state.mats.push(newMat());
+  renderMats(); calc();
+});
+$("addBtn").addEventListener("click", function () { state.mats.push(newMat()); renderMats(); calc(); });
+$("resetBtn").addEventListener("click", function () {
+  var b = $("resetBtn");
+  if (!b.dataset.armed) {
+    b.dataset.armed = "1";
+    b.textContent = "もう一度押すと全消去します";
+    setTimeout(function () { delete b.dataset.armed; b.textContent = "すべてリセット"; }, 3000);
+    return;
+  }
+  delete b.dataset.armed;
+  b.textContent = "すべてリセット";
+  state = { name: "", qty: 1, other: 0, loss: 0, hours: 0, wage: 0, price: "", mats: [newMat()] };
+  bindTop(); renderMats(); calc();
+});
+
+function persistSaved() { try { localStorage.setItem(SKEY, JSON.stringify(saved)); } catch (e) {} }
+
+function renderSaved() {
+  var box = $("savedList");
+  box.innerHTML = "";
+  if (!saved.length) {
+    box.innerHTML = '<div style="color:var(--sub);font-size:13px">まだ保存された作品はありません</div>';
+    return;
+  }
+  saved.forEach(function (s, i) {
+    var row = document.createElement("div");
+    row.className = "it";
+    if (editing === i) {
+      var inp = document.createElement("input");
+      inp.id = "renameInput"; inp.value = s.name; inp.style.flex = "1";
+      var ok = document.createElement("button");
+      ok.className = "b2"; ok.textContent = "確定"; ok.dataset.rok = i;
+      var cn = document.createElement("button");
+      cn.className = "del"; cn.textContent = "取消"; cn.dataset.rcancel = i;
+      row.appendChild(inp); row.appendChild(ok); row.appendChild(cn);
+      box.appendChild(row);
+      return;
+    }
+    var nm = document.createElement("div");
+    nm.className = "nm";
+    nm.textContent = s.name;
+    var sm = document.createElement("small");
+    sm.textContent = "単価 " + yen(s.unit) + " ・ " + s.date;
+    nm.appendChild(sm);
+    var lb = document.createElement("button");
+    lb.className = "b2";
+    lb.textContent = "呼び出し";
+    lb.dataset.load = i;
+    var db = document.createElement("button");
+    db.className = "del";
+    db.textContent = "削除";
+    db.dataset.sdel = i;
+    var rb = document.createElement("button");
+    rb.className = "del";
+    rb.textContent = "名前変更";
+    rb.dataset.rename = i;
+    row.appendChild(nm); row.appendChild(lb); row.appendChild(rb); row.appendChild(db);
+    box.appendChild(row);
+  });
+}
+
+$("saveBtn").addEventListener("click", function () {
+  var nm = (state.name || "").trim() || "無題";
+  var item = { name: nm, unit: lastUnit, date: new Date().toLocaleDateString("ja-JP"), data: JSON.parse(JSON.stringify(state)) };
+  var idx = -1;
+  saved.forEach(function (s, i) { if (s.name === nm) idx = i; });
+  if (idx >= 0) saved[idx] = item; else saved.unshift(item);
+  persistSaved(); renderSaved();
+  $("saveMsg").textContent = "「" + nm + "」を保存しました(" + yen(lastUnit) + ")" + (idx >= 0 ? " ※同名の作品を上書き" : "");
+});
+
+function commitRename(i) {
+  var inp = $("renameInput");
+  var nm = ((inp ? inp.value : "").trim()) || "無題";
+  for (var k = 0; k < saved.length; k++) {
+    if (k !== i && saved[k].name === nm) { $("saveMsg").textContent = "「" + nm + "」という名前の作品がすでにあります"; return; }
+  }
+  saved[i].name = nm;
+  if (saved[i].data) saved[i].data.name = nm;
+  editing = -1;
+  persistSaved(); renderSaved();
+  $("saveMsg").textContent = "名前を「" + nm + "」に変更しました";
+}
+
+$("savedList").addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && e.target.id === "renameInput") commitRename(editing);
+});
+
+$("savedList").addEventListener("click", function (e) {
+  var d = e.target.dataset;
+  if (d.load !== undefined) {
+    var s = saved[+d.load];
+    if (!s) return;
+    state = Object.assign({ name: "", qty: 1, other: 0, loss: 0, hours: 0, wage: 0, price: "", mats: [] }, JSON.parse(JSON.stringify(s.data)));
+    if (!state.mats.length) state.mats = [newMat()];
+    bindTop(); renderMats(); calc();
+    $("saveMsg").textContent = "「" + s.name + "」を呼び出しました";
+    window.scrollTo(0, 0);
+  } else if (d.rename !== undefined) {
+    editing = +d.rename; renderSaved();
+    var ri = $("renameInput"); if (ri) ri.focus();
+  } else if (d.rcancel !== undefined) {
+    editing = -1; renderSaved();
+  } else if (d.rok !== undefined) {
+    commitRename(+d.rok);
+  } else if (d.sdel !== undefined) {
+    editing = -1;
+    saved.splice(+d.sdel, 1);
+    persistSaved(); renderSaved();
+  }
+});
+
+function pdfPages() {
+  var W = 1240, H = 1754, M = 100, c = lastCalc;
+  var FONT = '"Hiragino Sans","Noto Sans JP","Yu Gothic","Meiryo",sans-serif';
+  var pages = [], g, y;
+  function newPage() {
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    g = cv.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+    pages.push(cv); y = M + 40;
+  }
+  function txt(s, x, size, color, bold, align) {
+    g.font = (bold ? "bold " : "") + size + "px " + FONT;
+    g.fillStyle = color; g.textAlign = align || "left";
+    g.fillText(s, x, y);
+  }
+  function fit(s, size, maxW) {
+    g.font = size + "px " + FONT;
+    while (s.length > 1 && g.measureText(s).width > maxW) s = s.slice(0, -2) + "…";
+    return s;
+  }
+  function rule() { g.strokeStyle = "#dddddd"; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke(); }
+  function row(l, r, bold, color) { txt(l, M, 30, color || "#333333", bold); txt(r, W - M, 30, color || "#333333", bold, "right"); y += 56; }
+  newPage();
+  txt(fit((state.name || "").trim() || "無題の作品", 52, W - 2 * M), M, 52, "#222222", true);
+  y += 44; txt("作成日 " + new Date().toLocaleDateString("ja-JP"), M, 26, "#888888");
+  y += 40; rule(); y += 80;
+  txt("1個あたりの原価", M, 30, "#666666"); y += 110;
+  txt(yen(c.unit), M, 104, "#c2562b", true); y += 60;
+  txt("製作個数 " + c.qty + "個", M, 28, "#666666"); y += 70;
+  rule(); y += 60;
+  row("材料費", yen(c.mat)); row("ロス分", yen(c.loss)); row("その他費用", yen(c.other)); row("人件費", yen(c.labor));
+  y -= 20; rule(); y += 56;
+  row("総原価", yen(c.total), true);
+  var p = num(state.price);
+  if (p > 0) {
+    row("販売価格", yen(p));
+    row("1個あたり利益(原価率)", yen(p - c.unit) + "(" + Math.round(c.unit / p * 1000) / 10 + "%)", true, "#2e7d4f");
+  }
+  y += 40; rule(); y += 70;
+  txt("使用材料(使用量の多い順)", M, 34, "#222222", true); y += 30;
+  var used = state.mats.filter(function (m) { return num(m.use) > 0; }).sort(function (a, b) { return num(b.use) - num(a.use); });
+  if (!used.length) { y += 56; txt("—", M, 28, "#888888"); }
+  used.forEach(function (m, i) {
+    if (y > H - M - 80) newPage();
+    y += 56;
+    txt(fit((i + 1) + ". " + (m.n || "(名称未入力)"), 30, 520), M, 30, "#333333");
+    txt(num(m.use).toLocaleString("ja-JP") + (m.unit || ""), W - M - 260, 30, "#333333", false, "right");
+    txt(yen(matCost(m)), W - M, 30, "#333333", false, "right");
+  });
+  return pages;
+}
+
+function makePdf(imgs) {
+  var enc = new TextEncoder();
+  var chunks = [], offs = [], len = 0, n = imgs.length;
+  function push(x) { var u = typeof x === "string" ? enc.encode(x) : x; chunks.push(u); len += u.length; }
+  function obj(k, head, stream) {
+    offs[k] = len; push(k + " 0 obj\n" + head + "\n");
+    if (stream) { push("stream\n"); push(stream); push("\nendstream\n"); }
+    push("endobj\n");
+  }
+  push("%PDF-1.4\n");
+  var kids = [];
+  imgs.forEach(function (im, i) { kids.push((3 + 3 * i) + " 0 R"); });
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
+  imgs.forEach(function (im, i) {
+    var p = 3 + 3 * i;
+    obj(p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 " + (p + 2) + " 0 R >> >> /Contents " + (p + 1) + " 0 R >>");
+    var c = enc.encode("q 595 0 0 842 0 0 cm /Im0 Do Q");
+    obj(p + 1, "<< /Length " + c.length + " >>", c);
+    obj(p + 2, "<< /Type /XObject /Subtype /Image /Width " + im.w + " /Height " + im.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bytes.length + " >>", im.bytes);
+  });
+  var total = 3 + 3 * n, xref = len;
+  var x = "xref\n0 " + total + "\n0000000000 65535 f \n";
+  for (var k = 1; k < total; k++) x += String(offs[k]).padStart(10, "0") + " 00000 n \n";
+  x += "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  push(x);
+  return new Blob(chunks, { type: "application/pdf" });
+}
+
+async function saveBlob(fname, blob) {
+  var file = new File([blob], fname, { type: "application/pdf" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file], title: fname });
+    return;
+  }
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+}
+
+$("pdfBtn").addEventListener("click", async function () {
+  var msg = $("saveMsg");
+  try {
+    var imgs = pdfPages().map(function (cv) {
+      var b = atob(cv.toDataURL("image/jpeg", 0.92).split(",")[1]);
+      var u = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      return { bytes: u, w: cv.width, h: cv.height };
+    });
+    var fname = (((state.name || "").trim() || "原価計算").replace(/[\\:*?"<>|\/]/g, "_")) + "_原価.pdf";
+    await saveBlob(fname, makePdf(imgs));
+    msg.textContent = "PDFを出力しました";
+  } catch (e) {
+    msg.textContent = (e && e.name === "AbortError") ? "保存をキャンセルしました" : "PDFを出力できませんでした";
+  }
+});
+
+function blankState() { return { name: "", qty: 1, other: 0, loss: 0, hours: 0, wage: 0, price: "", mats: [newMat()] }; }
+
+function isDirty() {
+  var cur = JSON.stringify(state);
+  if (cur === JSON.stringify(blankState())) return false;
+  var nm = (state.name || "").trim() || "無題";
+  for (var i = 0; i < saved.length; i++) {
+    if (saved[i].name === nm && JSON.stringify(saved[i].data) === cur) return false;
+  }
+  return true;
+}
+
+$("newBtn").addEventListener("click", function () {
+  var b = $("newBtn");
+  if (isDirty() && !b.dataset.armed) {
+    b.dataset.armed = "1";
+    b.textContent = "未保存！もう一度押す";
+    setTimeout(function () { delete b.dataset.armed; b.textContent = "＋ 新規作成"; }, 3000);
+    return;
+  }
+  delete b.dataset.armed;
+  b.textContent = "＋ 新規作成";
+  state = blankState();
+  bindTop(); renderMats(); calc();
+  $("saveMsg").textContent = "新規作成しました(保存済みの作品はそのままです)";
+  window.scrollTo(0, 0);
+});
+
+load(); bindTop(); renderMats(); renderSaved(); calc();
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+</script>
+</body>
+</html>
